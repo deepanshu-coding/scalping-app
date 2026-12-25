@@ -180,6 +180,7 @@ class _PaneState extends State<Pane> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setBackgroundColor(bg)
       ..setNavigationDelegate(NavigationDelegate(
+        onHttpAuthRequest: askLogin,
         onPageStarted: (_) => update(true, false),
         onPageFinished: (_) => update(false, failed),
         onWebResourceError: (e) {
@@ -191,6 +192,46 @@ class _PaneState extends State<Pane> {
 
   void update(bool l, bool f) {
     if (mounted) setState(() { loading = l; failed = f; });
+  }
+
+  Future<void> askLogin(HttpAuthRequest request) async {
+    if (!mounted) return request.onCancel();
+    var user = '', password = '';
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        title: Text('Sign in to ${request.host}',
+            style: const TextStyle(fontSize: 16)),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+              autocorrect: false,
+              decoration: const InputDecoration(labelText: 'Username'),
+              onChanged: (v) => user = v,
+            ),
+            TextField(
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'Password'),
+              onChanged: (v) => password = v,
+            ),
+          ]),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Login')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      request.onProceed(WebViewCredential(user: user, password: password));
+    } else {
+      request.onCancel();
+    }
   }
 
   void reload() => controller.loadRequest(Uri.parse(widget.site.url));
